@@ -63,7 +63,7 @@ describe('parseCoverageBackupJson', () => {
     )
     expect(r.ok).toBe(false)
     if (r.ok) return
-    expect(r.error).toMatch(/No valid status or mastery entries/i)
+    expect(r.error).toMatch(/No tasks, check-ins, statuses or mastery scores/i)
   })
 
   it('parses legacy overrides-only object', () => {
@@ -89,6 +89,6 @@ describe('parseCoverageBackupJson', () => {
     )
     expect(r.ok).toBe(false)
     if (r.ok) return
-    expect(r.error).toMatch(/No valid status or mastery entries/i)
+    expect(r.error).toMatch(/No tasks, check-ins, statuses or mastery scores/i)
   })
 })

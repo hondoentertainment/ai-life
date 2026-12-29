@@ -41,9 +41,6 @@
   border-bottom: 1px solid var(--border);
   background: linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%);
   padding: 1rem 1.25rem 0;
-  position: sticky;
-  top: 0;
-  z-index: 10;
 }
 
 .app-header-inner {
@@ -964,7 +961,7 @@ details.group[open] summary::after {
 }
 
 .repo-link {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: ui-monospace, 'Cascadia Code', Menlo, monospace;
   font-size: 0.72rem;
   color: var(--focus);
   text-decoration: underline;
@@ -1071,7 +1068,7 @@ details.group[open] summary::after {
 }
 
 .tool-tag {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: ui-monospace, 'Cascadia Code', Menlo, monospace;
   font-size: 0.68rem;
   color: var(--accent-dim);
   background: rgba(110, 231, 183, 0.08);
@@ -1664,5 +1661,182 @@ details.group[open] summary::after {
   .gap-status {
     margin-left: 0;
     width: 100%;
+  }
+}
+
+/* Today and Week */
+.daily {
+  max-width: 46rem;
+}
+.daily-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+  margin: 0 0 1rem;
+}
+.daily-card h3 {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+}
+.daily-next {
+  border-color: var(--accent-dim);
+}
+.daily-next-title {
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.daily-next p + .btn {
+  margin-top: 0.4rem;
+}
+.daily-levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+.daily-levels .field-label {
+  width: 4rem;
+}
+.daily-levels button {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+}
+.daily-levels button[aria-pressed='true'] {
+  background: var(--accent-dim);
+  border-color: var(--accent-dim);
+  color: var(--bg);
+  font-weight: 700;
+}
+.daily-list,
+.daily-bars,
+.daily-advice {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.daily-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+.daily-list li:first-child {
+  border-top: 0;
+}
+.daily-task {
+  display: grid;
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.daily-task .muted {
+  font-size: 0.88rem;
+}
+.daily-done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.daily-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.daily-weeknav {
+  margin-bottom: 1rem;
+}
+.daily-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+.daily-form h3,
+.daily-wide {
+  grid-column: 1 / -1;
+}
+.daily input,
+.daily select,
+.daily textarea {
+  font: inherit;
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0.45rem 0.6rem;
+  color: var(--text);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.daily .field-inline select {
+  width: auto;
+}
+.daily-note {
+  margin-bottom: 0.75rem;
+}
+.daily .btn {
+  min-height: 2.4rem;
+}
+.daily :where(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.daily-scroll {
+  overflow-x: auto;
+}
+.daily-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.daily-table :is(th, td) {
+  padding: 0.4rem 0.5rem 0.4rem 0;
+  border-top: 1px solid var(--border);
+  font-weight: 400;
+}
+.daily-table thead th {
+  border-top: 0;
+  color: var(--muted);
+}
+.daily-bars li {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr 6rem;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.3rem 0;
+}
+.daily-bars .progress-fill {
+  display: block;
+}
+.daily-advice li + li,
+.daily-written + .daily-written {
+  margin-top: 0.6rem;
+}
+.daily-written p {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+.daily-next .btn,
+.daily-form .btn {
+  background: var(--accent-dim);
+  border-color: var(--accent-dim);
+  color: var(--bg);
+  font-weight: 600;
+}
+.daily-form .btn:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 720px) {
+  .tab-group-label {
+    white-space: nowrap;
   }
 }

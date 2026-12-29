@@ -71,7 +71,7 @@ test.describe('import', () => {
 
     await expect(
       page.getByText(
-        /Import failed: No valid status or mastery entries found in backup\./i,
+        /Import failed: No tasks, check-ins, statuses or mastery scores found in this file\./i,
       ),
     ).toBeVisible()
     await expect(page.locator('dialog.modal-dialog')).toHaveCount(0)
