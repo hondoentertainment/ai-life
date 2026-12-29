@@ -14,6 +14,8 @@ import {
 } from './data/registry'
 import { getCatalogCsvFreshnessLabel } from './data/catalogFreshness'
 import { CSV_FILENAME } from './data/csvMeta'
+import { mergeDaily, sanitizeDaily } from './daily/daily'
+import { useDaily } from './daily/useDaily'
 import { useCoverageStore } from './hooks/useCoverageStore'
 import {
   useThemePreference,
@@ -35,6 +37,8 @@ import {
   integrationSatisfied,
 } from './types/lifeSystem'
 import { ImportBackupDialog } from './components/ImportBackupDialog'
+import { TodayPanel } from './components/TodayPanel'
+import { WeekPanel } from './components/WeekPanel'
 import { OverviewPanel } from './components/OverviewPanel'
 import { ShowcasePanel } from './components/ShowcasePanel'
 import { MasteryPanel } from './components/MasteryPanel'
@@ -46,6 +50,8 @@ import { APP_VERSION, SCHEMA_VERSION } from './version'
 import './App.css'
 
 type Tab =
+  | 'today'
+  | 'week'
   | 'overview'
   | 'showcase'
   | 'mastery'
@@ -54,6 +60,16 @@ type Tab =
   | 'gaps'
 
 const TABS: { id: Tab; label: string; description: string }[] = [
+  {
+    id: 'today',
+    label: 'Today',
+    description: 'A plan that fits your energy and time, and a look back in the evening.',
+  },
+  {
+    id: 'week',
+    label: 'Week',
+    description: 'What the last seven days looked like.',
+  },
   {
     id: 'overview',
     label: 'Overview',
@@ -95,6 +111,8 @@ const TABS: { id: Tab; label: string; description: string }[] = [
 const TAB_META_BY_ID = new Map(TABS.map((t) => [t.id, t]))
 
 const TAB_ORDER: Tab[] = [
+  'today',
+  'week',
   'overview',
   'sections',
   'mastery',
@@ -104,8 +122,9 @@ const TAB_ORDER: Tab[] = [
 ]
 
 const NAV_GROUPS: { label: string; tabs: Tab[] }[] = [
-  { label: 'Track', tabs: ['overview', 'sections', 'mastery'] },
-  { label: 'Analyze', tabs: ['showcase', 'integrations', 'gaps'] },
+  { label: 'Every day', tabs: ['today', 'week'] },
+  { label: 'System map', tabs: ['overview', 'sections', 'mastery'] },
+  { label: 'Map review', tabs: ['showcase', 'integrations', 'gaps'] },
 ]
 
 function useStats(overrides: Record<string, ComponentStatus | undefined>) {
@@ -140,19 +159,19 @@ function useStats(overrides: Record<string, ComponentStatus | undefined>) {
 }
 
 function readTabFromUrl(): Tab {
-  if (typeof window === 'undefined') return 'overview'
+  if (typeof window === 'undefined') return 'today'
   try {
     const q = new URLSearchParams(window.location.search).get('tab')
     if (q && TAB_META_BY_ID.has(q as Tab)) return q as Tab
   } catch {
     /* ignore */
   }
-  return 'overview'
+  return 'today'
 }
 
 function syncTabToUrl(t: Tab) {
   const url = new URL(window.location.href)
-  if (t === 'overview') url.searchParams.delete('tab')
+  if (t === 'today') url.searchParams.delete('tab')
   else url.searchParams.set('tab', t)
   const qs = url.searchParams.toString()
   const next =
@@ -174,6 +193,8 @@ function App() {
     resetAll,
     importBackup,
   } = useCoverageStore()
+  const daily = useDaily()
+  const { data: dailyData, replace: replaceDaily } = daily
   const { pref: themePref, setPref: setThemePref } = useThemePreference()
   const importInputRef = useRef<HTMLInputElement>(null)
   const importJsonButtonRef = useRef<HTMLButtonElement>(null)
@@ -234,7 +255,7 @@ function App() {
       try {
         sessionStorage.setItem(
           IMPORT_UNDO_SESSION_KEY,
-          JSON.stringify({ overrides, categoryMetrics }),
+          JSON.stringify({ overrides, categoryMetrics, daily: dailyData }),
         )
         setHasImportUndo(true)
       } catch {
@@ -249,12 +270,15 @@ function App() {
         },
       )
       importBackup(next)
+      if (snap.daily) {
+        replaceDaily(mode === 'replace_all' ? snap.daily : mergeDaily(dailyData, snap.daily))
+      }
       setPendingImport(null)
       const extra = snap.exportedAt ? ` (${snap.exportedAt})` : ''
       setImportNotice(`Imported backup${extra}.`)
       window.setTimeout(() => setImportNotice(null), 5000)
     },
-    [pendingImport, overrides, categoryMetrics, importBackup],
+    [pendingImport, overrides, categoryMetrics, importBackup, dailyData, replaceDaily],
   )
 
   const undoLastImport = useCallback(() => {
@@ -269,6 +293,7 @@ function App() {
         overrides: sanitizeImportedOverrides(parsed.overrides),
         categoryMetrics: sanitizeImportedMetrics(parsed.categoryMetrics),
       })
+      if (parsed.daily) replaceDaily(sanitizeDaily(parsed.daily))
       sessionStorage.removeItem(IMPORT_UNDO_SESSION_KEY)
       setHasImportUndo(false)
       setImportNotice('Restored state before last import.')
@@ -277,7 +302,7 @@ function App() {
       setImportNotice('Could not undo import.')
       window.setTimeout(() => setImportNotice(null), 5000)
     }
-  }, [importBackup])
+  }, [importBackup, replaceDaily])
 
   const integrationFocus = useMemo(
     () => getFirstBlockedIntegrationFocus(overrides),
@@ -289,6 +314,7 @@ function App() {
   )
 
   const tabIds = TAB_ORDER
+  const isDailyTab = tab === 'today' || tab === 'week'
   const activeTabMeta = TAB_META_BY_ID.get(tab)!
 
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
@@ -371,6 +397,7 @@ function App() {
       appVersion: APP_VERSION,
       overrides,
       categoryMetrics,
+      daily: dailyData,
       registryVersion: 3,
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -408,7 +435,7 @@ function App() {
   const copyTabLink = useCallback(async () => {
     try {
       const url = new URL(window.location.href)
-      if (tab === 'overview') url.searchParams.delete('tab')
+      if (tab === 'today') url.searchParams.delete('tab')
       else url.searchParams.set('tab', tab)
       await navigator.clipboard.writeText(url.toString())
       setCopyToast((prev) => ({
@@ -430,12 +457,11 @@ function App() {
         <div className="app-header-inner">
           <div>
             <h1 className="app-title">
-              AI Life <span>Coverage</span>
+              AI <span>Life</span>
             </h1>
             <p className="app-sub">
-              Track every subsystem and whether your integration spine (daily
-              brief, reflections, reports, decisions) has real signal from each
-              area.
+              Decide what to do today, look back in the evening, and see your
+              week. The system map tracks the tools behind it.
             </p>
           </div>
           <div className="header-actions">
@@ -501,6 +527,7 @@ function App() {
             <button type="button" className="btn btn-ghost" onClick={exportJson}>
               Export JSON
             </button>
+            {isDailyTab ? null : (
             <button
               type="button"
               className="btn"
@@ -517,9 +544,10 @@ function App() {
             >
               Reset overrides
             </button>
+            )}
             <span id="reset-help" className="visually-hidden">
-              Clears overrides and mastery scores in local storage; does not
-              delete the app.
+              Clears statuses and mastery scores saved in this browser. Tasks
+              and check-ins stay.
             </span>
           </div>
         </div>
@@ -566,6 +594,16 @@ function App() {
         aria-labelledby={`tab-${tab}`}
         tabIndex={-1}
       >
+        {!daily.isSaved && (
+          <p className="header-status header-status-error" role="alert">
+            This browser is not saving your changes. Export a copy before you
+            close the page.
+          </p>
+        )}
+        {tab === 'today' && <TodayPanel daily={daily} />}
+        {tab === 'week' && (
+          <WeekPanel daily={daily} onGoToday={() => setTab('today')} />
+        )}
         {tab === 'overview' && (
           <OverviewPanel
             stats={stats}

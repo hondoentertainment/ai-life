@@ -1,6 +1,14 @@
-# AI Life Coverage
+# AI Life
 
-Track every AI Life OS section, component status, and whether the integration spine (daily brief, evening reflection, weekly report, decision engine) has coverage.
+Decide what to do today, look back in the evening, and see your week.
+
+- **Today:** set your energy, mood and free time. The app puts your tasks in order, says why each one is where it is, and plans only what fits. Two short questions close the day.
+- **Week:** tasks done, time per area, average energy and mood, what you wrote, and a few suggestions. You can page back to earlier weeks.
+- **System map:** the original coverage tracker for the tools behind the system, with status, self-ratings and gaps. Its project list is a snapshot from March 23, 2026.
+
+Everything stays in this browser. There is no account and no server. **Export** saves one file with your log and the map, and **Import JSON** brings it back or moves it to another device.
+
+The order comes from plain rules (due dates, effort against energy, areas you have not touched lately), not from an AI model. They are in [`src/daily/daily.ts`](src/daily/daily.ts).
 
 ## Local development
 
@@ -12,6 +20,11 @@ npm run dev
 ```bash
 npm run build
 npm run preview
+```
+
+```bash
+npm run test:unit
+npm run test:e2e   # set CHROMIUM_PATH to use a Chrome you already have
 ```
 
 ## GitHub Pages

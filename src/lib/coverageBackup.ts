@@ -1,3 +1,4 @@
+import { isDailyEmpty, sanitizeDaily, type DailyData } from '../daily/daily'
 import type { CategorySelfMetrics, ComponentStatus } from '../types/lifeSystem'
 import {
   hasCoverageSnapshotFields,
@@ -20,6 +21,8 @@ export function sanitizeImportedMetrics(
 export type ParsedBackup = {
   overrides: Record<string, ComponentStatus>
   categoryMetrics: Record<string, CategorySelfMetrics>
+  /** Tasks and check-ins, when the file has them. */
+  daily?: DailyData
   exportedAt?: string
   schemaVersion?: number
 }
@@ -48,13 +51,16 @@ export function parseCoverageBackupJson(text: string):
         : undefined
     const overrides = sanitizeImportedOverrides(p.overrides)
     const categoryMetrics = sanitizeImportedMetrics(p.categoryMetrics)
+    const daily = sanitizeDaily(p.daily)
+    const hasDaily = !isDailyEmpty(daily)
     if (
+      !hasDaily &&
       Object.keys(overrides).length === 0 &&
       Object.keys(categoryMetrics).length === 0
     ) {
       return {
         ok: false,
-        error: 'No valid status or mastery entries found in backup.',
+        error: 'No tasks, check-ins, statuses or mastery scores found in this file.',
       }
     }
     return {
@@ -62,6 +68,7 @@ export function parseCoverageBackupJson(text: string):
       data: {
         overrides,
         categoryMetrics,
+        ...(hasDaily && { daily }),
         exportedAt,
         schemaVersion,
       },

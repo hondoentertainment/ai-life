@@ -151,6 +151,13 @@ export function ImportBackupDialog({
           Mastery: {masteryPrev.total} imported categories (
           {masteryPrev.novel} new vs current, {masteryPrev.changed} changed)
         </p>
+        {backup.daily ? (
+          <p className="modal-dialog-meta muted">
+            Daily log: {backup.daily.tasks.length} tasks and{' '}
+            {Object.keys(backup.daily.days).length} days. “Replace all” swaps
+            your log for this one. Any merge option joins the two.
+          </p>
+        ) : null}
         {schemaWarn ? (
           <p
             className="modal-dialog-meta import-schema-warn"
