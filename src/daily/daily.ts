@@ -3,6 +3,8 @@
  * weekly report. Plain functions over plain data, so all of it can be tested.
  */
 
+import { MAX_TOOK, expectedMinutes, learnedRatio, minutesOn, roundRatio, timings, type Expected, type Timer } from './timing'
+
 export const AREAS = [
   { id: 'health', label: 'Health' },
   { id: 'home', label: 'Home' },
@@ -29,6 +31,8 @@ export interface Task {
   repeat: Repeat
   /** Local dates (YYYY-MM-DD) on which it was done, oldest first. */
   doneOn: string[]
+  /** Real minutes, by the date it was done. */
+  took?: Record<string, number>
   createdOn: string
 }
 
@@ -43,6 +47,7 @@ export interface DayEntry {
 export interface DailyData {
   tasks: Task[]
   days: Record<string, DayEntry>
+  timer?: Timer
 }
 
 export const EMPTY_DAILY: DailyData = { tasks: [], days: {} }
@@ -78,7 +83,7 @@ export function isOpen(task: Task, today: string): boolean {
   return false
 }
 
-export type Pick = { task: Task; score: number; reasons: string[] }
+export type Pick = { task: Task; score: number; reasons: string[]; expected: Expected }
 
 /** Orders the open tasks for the energy, mood and time the person has today. */
 export function rankTasks(data: DailyData, today: string): Pick[] {
@@ -135,9 +140,9 @@ export function rankTasks(data: DailyData, today: string): Pick[] {
         score += 8
         reasons.push(`waiting ${waiting} days`)
       }
-      return { task, score, reasons }
+      return { task, score, reasons, expected: expectedMinutes(data, task) }
     })
-    .sort((a, b) => b.score - a.score || a.task.minutes - b.task.minutes)
+    .sort((a, b) => b.score - a.score || a.expected.minutes - b.expected.minutes)
 }
 
 export type Brief = { plan: Pick[]; later: Pick[]; usedMinutes: number; freeMinutes: number }
@@ -147,13 +152,13 @@ export function buildBrief(data: DailyData, today: string): Brief {
   const freeMinutes = data.days[today]?.freeMinutes ?? 60
   const plan: Pick[] = []
   const later: Pick[] = []
-  const doneMinutes = doneOnDay(data, today).reduce((sum, t) => sum + t.minutes, 0)
+  const doneMinutes = doneOnDay(data, today).reduce((sum, t) => sum + minutesOn(t, today), 0)
   let usedMinutes = 0
   for (const pick of rankTasks(data, today)) {
     const isTooHard = pick.reasons.includes('hard for your energy today') && pick.score < 30
-    if (!isTooHard && doneMinutes + usedMinutes + pick.task.minutes <= freeMinutes) {
+    if (!isTooHard && doneMinutes + usedMinutes + pick.expected.minutes <= freeMinutes) {
       plan.push(pick)
-      usedMinutes += pick.task.minutes
+      usedMinutes += pick.expected.minutes
     } else later.push(pick)
   }
   return { plan, later, usedMinutes, freeMinutes }
@@ -183,6 +188,8 @@ export interface WeekReport {
   minutes: number
   areas: { area: AreaId; minutes: number; count: number }[]
   notes: { date: string; wentWell?: string; toChange?: string }[]
+  /** Timed tasks only: what was guessed and what it took. */
+  timed: { count: number; planned: number; actual: number }
   advice: string[]
 }
 
@@ -205,7 +212,7 @@ export function buildWeek(data: DailyData, to: string): WeekReport {
   const areas = AREAS.map(({ id }) => {
     const done = data.tasks
       .filter((t) => t.area === id)
-      .flatMap((t) => t.doneOn.filter((d) => dates.includes(d)).map(() => t.minutes))
+      .flatMap((t) => t.doneOn.filter((d) => dates.includes(d)).map((d) => minutesOn(t, d)))
     return { area: id, count: done.length, minutes: done.reduce((a, b) => a + b, 0) }
   })
     .filter((a) => a.count > 0)
@@ -213,6 +220,7 @@ export function buildWeek(data: DailyData, to: string): WeekReport {
 
   const avgMood = average(levels(dates, 'mood'))
   const before = average(levels(range(addDays(to, -7)), 'mood'))
+  const timed = timings(data).filter((t) => dates.includes(t.date))
   const report: Omit<WeekReport, 'advice'> = {
     from: dates[0],
     to,
@@ -224,6 +232,11 @@ export function buildWeek(data: DailyData, to: string): WeekReport {
     doneCount: areas.reduce((sum, a) => sum + a.count, 0),
     minutes: areas.reduce((sum, a) => sum + a.minutes, 0),
     areas,
+    timed: {
+      count: timed.length,
+      planned: timed.reduce((sum, t) => sum + t.task.minutes, 0),
+      actual: timed.reduce((sum, t) => sum + t.minutes, 0),
+    },
     notes: dates
       .map((date) => ({ date, wentWell: data.days[date]?.wentWell, toChange: data.days[date]?.toChange }))
       .filter((n) => n.wentWell?.trim() || n.toChange?.trim()),
@@ -238,6 +251,14 @@ function advise(data: DailyData, week: Omit<WeekReport, 'advice'>): string[] {
     advice.push(
       `${late.length === 1 ? `“${late[0].title}” is` : `${late.length} tasks are`} past due. Do it, give it a new date, or delete it.`,
     )
+  }
+
+  const offAreas = AREAS.map(({ id }) => ({ id, learned: learnedRatio(data, id) })).filter(
+    ({ learned }) => learned?.from === 'area' && learned.ratio >= 1.25,
+  )
+  if (week.timed.count && offAreas.length) {
+    const list = offAreas.map(({ id, learned }) => `${areaLabel(id).toLowerCase()} (${roundRatio(learned!.ratio)} times)`)
+    advice.push(`These take longer than you guess: ${list.join(', ')}. Your plan now allows for it.`)
   }
 
   const active = new Set(week.areas.map((a) => a.area))
@@ -272,6 +293,23 @@ const level = (v: unknown): Level | undefined =>
 export const clampMinutes = (n: number, max = 480) =>
   Number.isFinite(n) ? Math.max(5, Math.min(max, Math.round(n))) : 30
 
+const tookOf = (raw: unknown): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(isRecord(raw) ? raw : {})
+      .filter(([day, m]) => DATE.test(day) && typeof m === 'number' && m >= 1 && m <= MAX_TOOK)
+      .map(([day, m]) => [day, Math.round(m as number)]),
+  )
+
+function timerOf(raw: unknown, tasks: Task[]): Timer | undefined {
+  if (!isRecord(raw) || !tasks.some((t) => t.id === raw.taskId)) return undefined
+  const elapsed = Number(raw.elapsedMs)
+  return {
+    taskId: raw.taskId as string,
+    elapsedMs: Number.isFinite(elapsed) && elapsed > 0 ? elapsed : 0,
+    ...(typeof raw.since === 'number' && Number.isFinite(raw.since) && { since: raw.since }),
+  }
+}
+
 /** Keeps only well-formed parts, so an old or edited file cannot break the app. */
 export function sanitizeDaily(raw: unknown): DailyData {
   if (!isRecord(raw)) return EMPTY_DAILY
@@ -289,6 +327,7 @@ export function sanitizeDaily(raw: unknown): DailyData {
         doneOn: (Array.isArray(t.doneOn) ? t.doneOn : [])
           .filter((d): d is string => typeof d === 'string' && DATE.test(d))
           .sort(),
+        ...(Object.keys(tookOf(t.took)).length && { took: tookOf(t.took) }),
         createdOn: DATE.test(String(t.createdOn)) ? String(t.createdOn) : toDateKey(new Date()),
         ...(DATE.test(String(t.due)) && { due: String(t.due) }),
       }),
@@ -307,7 +346,8 @@ export function sanitizeDaily(raw: unknown): DailyData {
       ...(text(value.toChange, 500) && { toChange: text(value.toChange, 500) }),
     }
   }
-  return { tasks, days }
+  const timer = timerOf(raw.timer, tasks)
+  return { tasks, days, ...(timer && { timer }) }
 }
 
 /** Joins two logs. Where both hold the same task or day, the imported one wins. */
@@ -315,14 +355,16 @@ export function mergeDaily(current: DailyData, imported: DailyData): DailyData {
   const tasks = new Map(current.tasks.map((t) => [t.id, t]))
   for (const t of imported.tasks) {
     const mine = tasks.get(t.id)
+    const took = { ...mine?.took, ...t.took }
     tasks.set(t.id, {
       ...t,
       doneOn: [...new Set([...(mine?.doneOn ?? []), ...t.doneOn])].sort(),
+      ...(Object.keys(took).length && { took }),
     })
   }
   const days = { ...current.days }
   for (const [key, day] of Object.entries(imported.days)) days[key] = { ...days[key], ...day }
-  return { tasks: [...tasks.values()], days }
+  return { tasks: [...tasks.values()], days, ...(current.timer && { timer: current.timer }) }
 }
 
 export const isDailyEmpty = (data: DailyData) =>

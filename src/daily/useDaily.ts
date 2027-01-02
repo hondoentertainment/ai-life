@@ -7,7 +7,15 @@ import {
   type DayEntry,
   type Task,
 } from './daily'
+import { MAX_TOOK, type Timer } from './timing'
 import { DAILY_STORAGE_KEY } from '../lib/storageKeys'
+
+function setTook(task: Task, day: string, minutes?: number): Task {
+  const took = { ...task.took }
+  delete took[day]
+  if (minutes && minutes >= 1) took[day] = Math.min(MAX_TOOK, Math.round(minutes))
+  return { ...task, took }
+}
 
 function load(): DailyData {
   try {
@@ -71,17 +79,28 @@ export function useDaily() {
         ...tasks,
         { ...task, id: crypto.randomUUID(), doneOn: [], createdOn: today },
       ]),
-    setDone: (id: string, done: boolean) =>
-      setTasks((tasks) =>
-        tasks.map((t) => {
+    /** Finishes or reopens a task today. `minutes` is what it really took, when known. */
+    setDone: (id: string, done: boolean, minutes?: number) =>
+      save({
+        ...data,
+        timer: done && data.timer?.taskId === id ? undefined : data.timer,
+        tasks: data.tasks.map((t) => {
           if (t.id !== id) return t
           const others = t.doneOn.filter((d) => d !== today)
-          return { ...t, doneOn: done ? [...others, today] : others }
+          return { ...setTook(t, today, done ? minutes : undefined), doneOn: done ? [...others, today] : others }
         }),
-      ),
+      }),
+    setMinutes: (id: string, minutes?: number) =>
+      setTasks((tasks) => tasks.map((t) => (t.id === id ? setTook(t, today, minutes) : t))),
+    setTimer: (timer?: Timer) => save({ ...data, timer }),
     moveTo: (id: string, due: string) =>
       setTasks((tasks) => tasks.map((t) => (t.id === id ? { ...t, due } : t))),
-    removeTask: (id: string) => setTasks((tasks) => tasks.filter((t) => t.id !== id)),
+    removeTask: (id: string) =>
+      save({
+        ...data,
+        timer: data.timer?.taskId === id ? undefined : data.timer,
+        tasks: data.tasks.filter((t) => t.id !== id),
+      }),
   }
 }
 
