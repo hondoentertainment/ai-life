@@ -91,6 +91,16 @@ export function WeekPanel({ daily, onGoToday }: { daily: DailyStore; onGoToday: 
             </section>
           ) : null}
 
+          {week.timed.count ? (
+            <section className="daily-card">
+              <h3>Your guesses</h3>
+              <p>
+                You timed {week.timed.count === 1 ? 'one task' : `${week.timed.count} tasks`}. You guessed{' '}
+                {formatMinutes(week.timed.planned)} and it took {formatMinutes(week.timed.actual)}.
+              </p>
+            </section>
+          ) : null}
+
           {week.advice.length ? (
             <section className="daily-card">
               <h3>Worth a thought</h3>

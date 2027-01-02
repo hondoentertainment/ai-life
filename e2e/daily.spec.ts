@@ -28,6 +28,32 @@ test.describe('daily loop', () => {
     await expect(page.getByText('“Renew passport” is past due')).toBeVisible()
   })
 
+  test('times a task and learns how long it takes', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-10T09:00:00') })
+    await page.goto('/')
+    await page.getByLabel('Free time today').selectOption('240')
+    const next = page.getByRole('region', { name: 'Do this next' })
+    for (const title of ['One', 'Two', 'Three', 'Four']) {
+      await page.getByLabel('What', { exact: true }).fill(title)
+      await page.getByRole('button', { name: 'Add task' }).click()
+    }
+    for (let i = 0; i < 3; i++) {
+      await next.getByRole('button', { name: 'Start timer' }).click()
+      await page.clock.fastForward('20:00')
+      await page.reload()
+      await page.getByRole('button', { name: 'Pause' }).click()
+      await page.clock.fastForward('50:00')
+      await page.getByRole('button', { name: 'Resume' }).click()
+      await page.clock.fastForward('25:00')
+      await page.getByRole('button', { name: 'Finish' }).click()
+    }
+    await expect(page.getByLabel(/^Minutes it took/).first()).toHaveValue('45')
+    await expect(next).toContainText('45 min · you guessed 30 min')
+    await expect(page.getByText('usually take 1.5 times your guess')).toBeVisible()
+    await page.getByRole('tab', { name: 'Week' }).click()
+    await expect(page.getByText('You guessed 1 h 30 min and it took 2 h 15 min.')).toBeVisible()
+  })
+
   test('fits a phone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })
     for (const tab of ['', '?tab=week', '?tab=overview', '?tab=sections', '?tab=integrations']) {

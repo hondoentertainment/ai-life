@@ -1691,6 +1691,20 @@ details.group[open] summary::after {
 .daily-next p + .btn {
   margin-top: 0.4rem;
 }
+.daily-clock {
+  font-size: 2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.daily-took {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+.daily-took input {
+  width: 4.5rem;
+}
 .daily-levels {
   display: flex;
   flex-wrap: wrap;
@@ -1826,11 +1840,18 @@ details.group[open] summary::after {
   overflow-wrap: anywhere;
 }
 .daily-next .btn,
+.daily-timer .btn,
 .daily-form .btn {
   background: var(--accent-dim);
   border-color: var(--accent-dim);
   color: var(--bg);
   font-weight: 600;
+}
+.daily-next .btn-plain,
+.daily-timer .btn-plain {
+  background: transparent;
+  border-color: var(--border);
+  color: inherit;
 }
 .daily-form .btn:disabled {
   opacity: 0.55;
